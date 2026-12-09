@@ -15,7 +15,7 @@ from sklearn.metrics import (average_precision_score, brier_score_loss, precisio
                              roc_curve)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from features import LONG_STAY_DAYS, ROOT, TEST_START_YEAR, VALID_YEAR, load_model_table
+from features import LONG_STAY_DAYS, ROOT, VALID_YEAR, load_model_table
 from models import Calibrator, fit, gradient_boosting, logistic, predict, random_forest
 
 warnings.filterwarnings("ignore")
@@ -256,9 +256,10 @@ def main():
 
     black_coat_effect(df[df["split"] != "excluded"]).to_csv(OUT / "black_coat.csv", index=False)
 
-    open_dropped = df[df["has_outcome"] & (df["intake_year"] >= TEST_START_YEAR)]["long_stay"].mean()
+    test_rows = df[df["split"] == "test"]
+    open_dropped = test_rows[test_rows["has_outcome"]]["long_stay"].mean()
     results["censoring"] = {"known_long_open_stays": int(((~df["has_outcome"]) & (df["long_stay"] == 1)).sum()),
-                            "test_long_rate_keeping_open": float(df.loc[df["intake_year"] >= TEST_START_YEAR, "long_stay"].mean()),
+                            "test_long_rate_keeping_open": float(test_rows["long_stay"].mean()),
                             "test_long_rate_dropping_open": float(open_dropped)}
     results.update({"final_family": final_family, "final_params": gb_params, "drift_variant": best_variant,
                     "final_features": final[1], "calibration_method": cal_method,

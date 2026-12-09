@@ -40,6 +40,8 @@ python src/prepare_data.py
 python src/train_models.py
 ```
 
+`notebooks/01_data_quality_and_eda.ipynb` reads the original files, so run `python src/download_data.py` before rerunning it. Both notebooks are saved with their outputs, so they can also be read on GitHub without running anything.
+
 ## Data
 
 Two public tables from the City of Austin Open Data Portal, downloaded October 21, 2026. They cover October 2013 to May 2025.

@@ -43,8 +43,8 @@
   },
   "censoring": {
     "known_long_open_stays": 1086,
-    "test_long_rate_keeping_open": 0.2838479809976247,
-    "test_long_rate_dropping_open": 0.25824891461649785
+    "test_long_rate_keeping_open": 0.29259686014691055,
+    "test_long_rate_dropping_open": 0.2665023894862604
   },
   "final_family": "Gradient boosting",
   "final_params": {

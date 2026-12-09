@@ -186,7 +186,7 @@ with st.sidebar:
     st.caption("Length of stay at Austin Animal Center, Oct 2013 - May 2025")
 
     species_sel = st.pills("Species", SPECIES_ORDER, selection_mode="multi", default=SPECIES_ORDER,
-                           help="Dogs are always blue and cats always orange in every chart.")
+                           help="Whenever a chart compares the two species, dogs are blue and cats are orange.")
     yr_min, yr_max = int(stays["intake_year"].min()), int(stays["intake_year"].max())
     year_range = st.slider("Intake years", yr_min, yr_max, (yr_min, yr_max),
                            help="Filters by the year the animal *arrived*.")
@@ -349,7 +349,7 @@ with tab_explore:
                     f"n = {int(hi['n']):,}). Shortest: **{lo[factor]}** ({lo['species'].lower()}s, median "
                     f"{fmt_days(lo['median'])}, n = {int(lo['n']):,}).")
 
-        st.markdown(f"#### How quickly do they leave? Share still at the shelter, day by day")
+        st.markdown("#### How quickly do they leave? Share still at the shelter, day by day")
         st.caption("This curve uses **every stay** (not just adopted animals) and counts animals with no recorded "
                    "outcome as 'still waiting' only for the days we actually observed them, rather than dropping them. "
                    "Pick up to four groups to compare.")
@@ -430,7 +430,7 @@ with tab_trends:
     yearly = yearly[yearly["n"] >= min_n]
     yearly["intake_year"] = yearly["intake_year"].astype(int)
     yline = alt.Chart(yearly).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=50)).encode(
-        x=alt.X("intake_year:O", title="Year of intake"),
+        x=alt.X("intake_year:O", title="Year of intake", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("median:Q", title=f"Median {measure_label}"),
         color=species_color(n_species),
         tooltip=[alt.Tooltip("intake_year:O", title="Year"), alt.Tooltip("species:N", title="Species"),
@@ -452,7 +452,7 @@ with tab_trends:
     lr = lr[lr["n"] >= min_n]
     lr["species"] = lr["species"].astype(str)
     lr_chart = alt.Chart(lr).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=50)).encode(
-        x=alt.X("intake_year:O", title="Year of intake"),
+        x=alt.X("intake_year:O", title="Year of intake", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("rate:Q", title="Live-release rate", axis=alt.Axis(format="%"),
                 scale=alt.Scale(domain=[0.8, 1.0])),
         color=species_color(n_species),
@@ -636,7 +636,7 @@ with tab_data:
         )
 
 
-    with st.expander("8. From stays to a prediction problem (final project)"):
+    with st.expander("8. From stays to a prediction problem"):
         mr, _ = load_results()
         lk, cen = mr["leakage"], mr["censoring"]
         st.markdown(
@@ -698,7 +698,7 @@ with tab_findings:
         f"{older_kitten:.0f}. Adult cats still wait a little longer than adult dogs ({adult_cat:.0f} vs {adult_dog:.0f} days).\n"
         f"5. **Dog waits rose sharply after the pandemic.** Median days to adoption for dogs went from {d19:.0f} (2019 intakes) "
         f"to {d23:.0f} (2023 intakes). Cats did not show the same rise.\n"
-        f"6. **Black coats matter a little, but only once other factors are held fixed.** Adopted black dogs wait "
+        f"6. **Black coats matter a little, and for dogs only once other factors are held fixed.** Adopted black dogs wait "
         f"{black_dog:.0f} days versus {other_dog:.0f} for other colours, and black cats {black_cat:.0f} vs {other_cat:.0f}. "
         "Holding age, breed and the other intake facts fixed, a black coat raises the odds of a 30-day stay by about "
         "9% for dogs and 12% for cats (see What the model misses)."
@@ -709,7 +709,7 @@ with tab_findings:
     fin = tm.loc[[m for m in tm.index if "final" in m][0]]
     lr = tm.loc[[m for m in tm.index if m.startswith("Logistic")][0]]
     sp = tm.loc[[m for m in tm.index if m.startswith("Species")][0]]
-    st.subheader("What the prediction model adds (final project)")
+    st.subheader("What the prediction model adds")
     st.markdown(
         f"7. **Long stays can be partly predicted on day one.** Using only intake-day facts, gradient boosting reaches "
         f"an AUC of **{fin['auc']:.2f}** on 2024-25 animals it never saw, versus {lr['auc']:.2f} for logistic regression "
@@ -718,8 +718,8 @@ with tab_findings:
         f"{fin['precision_at_flag']:.0%} of those stayed over 30 days (base rate {fin['observed_rate']:.0%}), and it "
         f"caught {fin['recall_at_flag']:.0%} of all long stays.\n"
         "9. **Age and breed drive the predictions, and age works differently for each species.** Kittens under 6 "
-        "months are the cats most likely to stay over 30 days (31%), while puppies are among the dogs least likely "
-        "to (13%). Logistic regression only came close to the tree models once it was given a separate age curve "
+        "months are the cats most likely to stay over 30 days (31%), while puppies are the dogs least likely "
+        "to (13%), apart from puppies only a few weeks old. Logistic regression only came close to the tree models once it was given a separate age curve "
         "for dogs and cats.\n"
         "10. **The shelter changed, and the model had to account for it.** Long stays rose from about 19% of animals in "
         "2013-22 to 31% in 2023. Models trained on the past under-predicted, so the final model uses intake year and is "

@@ -169,9 +169,9 @@ def render_risk_tool(stays):
         st.markdown("**How the estimate changes with age, keeping everything else you entered the same**")
         st.altair_chart((line + rule + dot).properties(height=260).configure_view(strokeWidth=0), width="stretch")
         st.caption("Orange dot: the animal you entered. Grey line: the flag cut-off. The line moves in steps "
-                   "because tree models split age into ranges. For cats, risk is highest for "
-                   "very young kittens, which often wait in foster until they are old enough to adopt. Puppies "
-                   "usually leave quickly.")
+                   "because tree models split age into ranges. Risk is high for animals only a few weeks old, "
+                   "which often wait in foster until they are old enough to adopt. For dogs it drops for puppies of "
+                   "2 to 6 months, which usually leave quickly, and rises again for adults.")
     st.warning("This is a decision aid, not a verdict. It ranks animals by risk using patterns from past years. "
                "It does not explain why an animal waits, and it is wrong for many individual animals.", icon="⚠️")
 
@@ -202,7 +202,7 @@ def render_evaluation():
                    "chosen short-stay one. 0.5 is a coin flip; 1.0 is perfect.")
     k2.metric("Species-only rule", f"{species['auc']:.2f}", help="Predicting from dog vs cat alone, a staff rule of thumb.")
     k3.metric("Flagged animals that stayed > 30 days", f"{final['precision_at_flag']:.0%}",
-              f"{final['precision_at_flag'] - final['observed_rate']:+.0%} vs base rate {final['observed_rate']:.0%}")
+              f"{(final['precision_at_flag'] - final['observed_rate']) * 100:+.0f} points vs base rate {final['observed_rate']:.0%}")
     k4.metric("Long stays caught by the flag", f"{final['recall_at_flag']:.0%}",
               help=f"The flag marks {final['share_flagged']:.0%} of arrivals.")
 
@@ -239,7 +239,7 @@ def render_evaluation():
     st.markdown("#### Is the advantage stable from year to year?")
     rolling = t["rolling_origin"].copy()
     chart = alt.Chart(rolling).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=50)).encode(
-        x=alt.X("year:O", title="Year predicted (model trained on all earlier years)"),
+        x=alt.X("year:O", title="Year predicted (model trained on all earlier years)", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("auc:Q", title="AUC", scale=alt.Scale(domain=[0.4, 0.85])), color=model_color(rolling["model"]),
         tooltip=["year:O", "model:N", alt.Tooltip("auc:Q", format=".3f"), alt.Tooltip("n:Q", format=",")])
     st.altair_chart(chart.properties(height=280).configure_view(strokeWidth=0), width="stretch")
@@ -261,7 +261,7 @@ def render_evaluation():
                                                                var_name="kind", value_name="rate")
     yr["kind"] = yr["kind"].map({"mean_predicted": "Predicted", "observed_rate": "Actual"})
     gap = alt.Chart(yr).mark_line(point=True, strokeWidth=2).encode(
-        x=alt.X("year:O", title="Year predicted"), y=alt.Y("rate:Q", title="Long-stay rate", axis=alt.Axis(format="%")),
+        x=alt.X("year:O", title="Year predicted", axis=alt.Axis(labelAngle=0)), y=alt.Y("rate:Q", title="Long-stay rate", axis=alt.Axis(format="%")),
         color=alt.Color("kind:N", title=None, scale=alt.Scale(domain=["Predicted", "Actual"], range=["#2a78d6", "#eb6834"]),
                         legend=alt.Legend(orient="top")),
         tooltip=["year:O", "kind:N", alt.Tooltip("rate:Q", format=".1%")])
@@ -306,7 +306,7 @@ def render_evaluation():
     cen = results["censoring"]
     st.caption(f"Unfinished stays: {cen['known_long_open_stays']:,} animals had no outcome yet but had already been in "
                f"care over 30 days, so they are counted as long stays rather than dropped. Dropping them would make "
-               f"2024-25 look better than it was ({cen['test_long_rate_dropping_open']:.1%} long stays instead of "
+               f"the test period look better than it was ({cen['test_long_rate_dropping_open']:.1%} long stays instead of "
                f"{cen['test_long_rate_keeping_open']:.1%}).")
     with st.expander("All tuning runs (scored on 2023)"):
         tu = t["tuning"].sort_values(["family", "valid_auc"], ascending=[True, False])
@@ -329,7 +329,7 @@ def render_errors():
     chart = alt.Chart(prof).mark_bar(height=10).encode(
         y=alt.Y("level:N", title=None, axis=alt.Axis(labelLimit=240)),
         yOffset=alt.YOffset("group:N", sort=GROUP_ORDER),
-        x=alt.X("share:Q", title="Share of the group", axis=alt.Axis(format="%")),
+        x=alt.X("share:Q", title="Share of the group", axis=alt.Axis(format="%", tickCount=6)),
         color=alt.Color("group:N", title=None, scale=alt.Scale(domain=GROUP_ORDER, range=GROUP_COLORS),
                         legend=alt.Legend(orient="top", labelLimit=260)),
         tooltip=["level:N", "group:N", alt.Tooltip("share:Q", format=".1%")])
@@ -355,7 +355,8 @@ def render_errors():
         y=alt.Y("feature:N", sort="-x", title=None), x=alt.X("auc_drop:Q", title="Drop in test AUC when shuffled"),
         tooltip=["feature:N", alt.Tooltip("auc_drop:Q", format=".4f"), alt.Tooltip("sd:Q", format=".4f")])
     c1.markdown("**What the model relies on**")
-    c1.altair_chart(ib.properties(height=320).configure_view(strokeWidth=0), width="stretch")
+    c1.altair_chart(ib.properties(height=360).configure_axisY(labelOverlap=False).configure_view(strokeWidth=0),
+                    width="stretch")
     c1.caption("Permutation importance on the test period: how much AUC falls when one input is randomly shuffled. "
                "Intake year shows none here because every test animal gets the same value.")
     sub = t["subgroup_auc"].copy()
@@ -366,7 +367,8 @@ def render_errors():
         tooltip=["variable:N", "level:N", alt.Tooltip("auc:Q", format=".3f"), alt.Tooltip("n:Q", format=","),
                  alt.Tooltip("long_stay_rate:Q", title="Long-stay rate", format=".1%")])
     c2.markdown("**Does it work equally well for every group?**")
-    c2.altair_chart(sb.properties(height=320).configure_view(strokeWidth=0), width="stretch")
+    c2.altair_chart(sb.properties(height=360).configure_axisY(labelOverlap=False).configure_view(strokeWidth=0),
+                    width="stretch")
     c2.caption("AUC within each group of at least 300 test animals. Among age groups it is weakest for senior "
                "animals and young adults and strongest for animals under 6 months. The x-axis starts at 0.5, a coin flip.")
     by_species = sub[sub["variable"] == "species"].set_index("level")
@@ -406,6 +408,7 @@ def render_errors():
         miss = pred[long_ & ~pred["flagged"]].sort_values("los_lower_bound_days", ascending=False).head(15)
         st.dataframe(miss[["species", "age_text", "primary_breed", "primary_color", "intake_type", "intake_condition_raw",
                            "name_type", "risk", "los_lower_bound_days", "outcome_group"]].rename(columns={
-            "age_text": "age", "intake_condition_raw": "condition", "risk": "predicted chance",
-            "los_lower_bound_days": "days in care", "outcome_group": "outcome"}).style.format(
-            {"predicted chance": "{:.0%}", "days in care": "{:.0f}"}), hide_index=True, width="stretch")
+            "species": "Species", "age_text": "Age", "primary_breed": "Breed", "primary_color": "Colour",
+            "intake_type": "Intake type", "intake_condition_raw": "Condition", "name_type": "Name at intake",
+            "risk": "Predicted chance", "los_lower_bound_days": "Days in care", "outcome_group": "Outcome"}).style.format(
+            {"Predicted chance": "{:.0%}", "Days in care": "{:.0f}"}), hide_index=True, width="stretch")
