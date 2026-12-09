@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from model_tabs import load_results, render_errors, render_evaluation, render_risk_tool
+
 st.set_page_config(page_title="Who Waits Longest?", page_icon="🐾", layout="wide")
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "processed"
@@ -32,7 +34,7 @@ FACTORS = {
     "Condition at intake": "condition_group",
     "Spayed/neutered at intake": "fixed_at_intake",
     "Sex": "sex",
-    "Arrived with a name": "name_label",
+    "Name at intake": "name_type",
     "Primary breed (dogs)": "primary_breed",
     "Primary colour": "primary_color",
     "Season of intake": "season",
@@ -41,7 +43,7 @@ FACTORS = {
 FACTOR_ORDER = {
     "age_group": AGE_ORDER, "season": SEASON_ORDER, "condition_group": CONDITION_ORDER,
     "fixed_at_intake": ["Intact", "Fixed", "Unknown"], "sex": ["Male", "Female", "Unknown"],
-    "name_label": ["Had a name", "No name"], "visit_label": ["First visit", "Repeat visit"],
+    "name_type": ["No name", "Owner or tag name", "Shelter-given name"], "visit_label": ["First visit", "Repeat visit"],
 }
 
 MEASURES = {
@@ -55,7 +57,6 @@ def load_data() -> tuple[pd.DataFrame, dict]:
     stays = pd.read_parquet(DATA_DIR / "stays.parquet")
     with open(DATA_DIR / "quality_report.json") as fh:
         report = json.load(fh)
-    stays["name_label"] = np.where(stays["arrived_with_name"], "Had a name", "No name")
     stays["visit_label"] = np.where(stays["stay_number"] == 1, "First visit", "Repeat visit")
     stays["intake_month_start"] = stays["intake_dt"].dt.to_period("M").dt.to_timestamp()
     return stays, report
@@ -202,6 +203,8 @@ with st.sidebar:
                       help="Groups with fewer stays than this are hidden: their medians jump around too much "
                            "to compare fairly.")
 
+    st.caption("These filters apply to the Overview, Explore a factor and Trends tabs. The three model tabs always "
+               "use the full data.")
     st.divider()
     st.caption("Built by Braeden Waller for CMSE 830 (MSU, Fall 2026). "
                "Data: City of Austin Open Data Portal. "
@@ -226,19 +229,33 @@ st.markdown(
     "Austin Animal Center is a no-kill shelter: 96% of the dogs and cats in this data left alive. The city publishes a "
     "record of **every animal that comes in and every animal that leaves**. This app matches those two "
     "records to answer one question for shelter staff, foster volunteers and would-be adopters: "
-    "**which dogs and cats wait longest for a home, and what moves the wait?**"
+    "**which dogs and cats wait longest for a home, and what moves the wait?** It also includes a model that uses only "
+    "what staff know on the day an animal arrives to flag which ones are likely to still be waiting a month later."
 )
 if len(view) == 0:
     st.warning("No stays match the current filters. Widen the filters in the sidebar.")
     st.stop()
 
-tab_overview, tab_explore, tab_trends, tab_data, tab_findings = st.tabs(
-    ["Overview", "Explore a factor", "Trends over time", "Data & decisions", "Findings & limits"])
+(tab_overview, tab_risk, tab_eval, tab_errors, tab_explore, tab_trends, tab_data, tab_findings) = st.tabs(
+    ["Overview", "Long-stay risk tool", "Model evaluation", "What the model misses", "Explore a factor",
+     "Trends over time", "Data & decisions", "Findings & limits"])
+
+with tab_risk:
+    render_risk_tool(stays)
+
+with tab_eval:
+    render_evaluation()
+
+with tab_errors:
+    render_errors()
 
 with tab_overview:
     st.subheader("How to use this app")
     st.markdown(
-        "- **Filters on the left** apply to every chart. Start with both species and all years.\n"
+        "- **Long-stay risk tool**: enter a new arrival's details and get its chance of staying more than 30 days. "
+        "**Model evaluation** shows how well that works on 2024-25 animals the model never saw, and **What the model "
+        "misses** shows where it fails.\n"
+        "- **Filters on the left** apply to this tab, Explore a factor and Trends. Start with both species and all years.\n"
         "- **Measure**: the default is *days until adoption* for animals that were adopted. "
         "Switch to *any outcome* to include animals returned to owners, transferred to rescues, or euthanised.\n"
         "- **Explore a factor** lets you compare waits by age, breed, colour, condition and more. "
@@ -577,8 +594,10 @@ with tab_data:
                             "Share with no subtype": list(r["missing_subtype_share_by_outcome"].values())})
         c1, c2 = st.columns(2)
         c1.markdown(f"**Informative.** `Name` is missing for {r['raw_missing_intakes']['Name'] / r['raw_rows']['intakes']:.0%} "
-                    "of intakes, but far more often for strays than for owner surrenders. A missing name means "
-                    "'nobody knew this animal', so I kept it as a feature (*Arrived with a name*) instead of filling it.")
+                    "of intakes, far more often for strays than for owner surrenders, so it was kept as information "
+                    "instead of filled in. One catch: names starting with `*` are given by the shelter and recorded "
+                    "after intake (see section 8), so the *Name at intake* factor splits no name, owner or tag name, "
+                    "and shelter-given name.")
         c1.dataframe(nm.style.format({"Share with no name": "{:.0%}"}), hide_index=True)
         c2.markdown(f"**Structural.** `Outcome Subtype` is empty for {r['raw_missing_outcomes']['Outcome Subtype'] / r['raw_rows']['outcomes']:.0%} "
                     "of outcomes because most outcome types simply have no subtype: transfers always name a partner, "
@@ -606,13 +625,41 @@ with tab_data:
             "- **No outlier removal.** "
             f"{r['stays']['los_over_365']} stays lasted over a year. They are real (long-term fosters, court holds), "
             "so instead of deleting them every summary uses **medians and quartiles**, which they cannot distort.\n"
-            "- **No scaling or encoding.** There is no model yet; the midterm is descriptive. Both will be needed "
-            "for the final project's survival model and are noted there.\n"
+            "- **Scaling and encoding only where a model needs them.** The descriptive tabs need neither. For the "
+            "prediction model, logistic regression gets one-hot encoded categories and standardized numbers; the "
+            "tree models get category codes and no scaling, because splits do not depend on scale.\n"
             "- **No second data source.** I considered joining daily weather or holidays to intake dates but "
             "could not state a question it would answer better than the shelter's own records, so I left it out "
             "rather than integrate for its own sake.\n"
             "- **Raw files not committed.** They are 45 MB and change daily on the portal; "
             "`src/download_data.py` fetches them and `src/prepare_data.py` rebuilds everything above in two seconds."
+        )
+
+
+    with st.expander("8. From stays to a prediction problem (final project)"):
+        mr, _ = load_results()
+        lk, cen = mr["leakage"], mr["censoring"]
+        st.markdown(
+            f"- **Target.** A stay is *long* if the animal is still in care more than {mr['long_stay_days']} days after "
+            "intake. Thirty days is long enough to matter for kennel space and short enough that staff can still act.\n"
+            f"- **Unfinished stays are labelled, not dropped.** {cen['known_long_open_stays']:,} animals with no outcome "
+            "yet had already been in care more than 30 days, so they are known long stays. Only animals still in care "
+            "for 30 days or less at the data cut-off have no label, and the test period stops 30 days before the "
+            "cut-off so every test animal has one.\n"
+            "- **Only facts known on the day of intake.** Species, age, sex, spay/neuter status, breed, colour, intake "
+            "type and condition, month, repeat visit, and whether an owner or tag name came with the animal. Anything "
+            "recorded at the outcome (age at outcome, outcome type) is excluded.\n"
+            f"- **A leak found and removed.** Shelter-given names (starting with `*`) are on "
+            f"{lk['share_by_name_type_all']['Shelter-given name']:.0%} of stays but only "
+            f"{lk['share_by_name_type_same_day']['Shelter-given name']:.1%} of same-day stays, so they are added later "
+            f"to animals that stay. Including them lifts validation AUC from {lk['gradient_boosting_without']:.3f} to "
+            f"{lk['gradient_boosting_with_shelter_name']:.3f}, a gain that could never happen in real use.\n"
+            f"- **Time-based split.** Train on 2013-2022 ({mr['sizes']['train']['n']:,} stays), choose every setting on "
+            f"2023 ({mr['sizes']['valid']['n']:,}), test once on {mr['test_period'][0]} to {mr['test_period'][1]} "
+            f"({mr['sizes']['test']['n']:,}). A random split would let the model see the future, which a shelter "
+            "never can.\n"
+            "- **Animals in care at intake** was built from these same two files as a measure of crowding. It did not "
+            "improve validation AUC, so the final model leaves it out (see Model evaluation)."
         )
 
 with tab_findings:
@@ -651,8 +698,35 @@ with tab_findings:
         f"{older_kitten:.0f}. Adult cats still wait a little longer than adult dogs ({adult_cat:.0f} vs {adult_dog:.0f} days).\n"
         f"5. **Dog waits rose sharply after the pandemic.** Median days to adoption for dogs went from {d19:.0f} (2019 intakes) "
         f"to {d23:.0f} (2023 intakes). Cats did not show the same rise.\n"
-        f"6. **'Black dog syndrome' does not show up here.** Black dogs wait {black_dog:.0f} days versus {other_dog:.0f} "
-        f"for other colours. Black cats do wait a little longer ({black_cat:.0f} vs {other_cat:.0f} days)."
+        f"6. **Black coats matter a little, but only once other factors are held fixed.** Adopted black dogs wait "
+        f"{black_dog:.0f} days versus {other_dog:.0f} for other colours, and black cats {black_cat:.0f} vs {other_cat:.0f}. "
+        "Holding age, breed and the other intake facts fixed, a black coat raises the odds of a 30-day stay by about "
+        "9% for dogs and 12% for cats (see What the model misses)."
+    )
+
+    mr, mt = load_results()
+    tm = mt["test_metrics"].set_index("model")
+    fin = tm.loc[[m for m in tm.index if "final" in m][0]]
+    lr = tm.loc[[m for m in tm.index if m.startswith("Logistic")][0]]
+    sp = tm.loc[[m for m in tm.index if m.startswith("Species")][0]]
+    st.subheader("What the prediction model adds (final project)")
+    st.markdown(
+        f"7. **Long stays can be partly predicted on day one.** Using only intake-day facts, gradient boosting reaches "
+        f"an AUC of **{fin['auc']:.2f}** on 2024-25 animals it never saw, versus {lr['auc']:.2f} for logistic regression "
+        f"and {sp['auc']:.2f} for a dog-vs-cat rule of thumb.\n"
+        f"8. **The flag is useful for triage, not certainty.** It marks about {fin['share_flagged']:.0%} of arrivals; "
+        f"{fin['precision_at_flag']:.0%} of those stayed over 30 days (base rate {fin['observed_rate']:.0%}), and it "
+        f"caught {fin['recall_at_flag']:.0%} of all long stays.\n"
+        "9. **Age and breed drive the predictions, and age works differently for each species.** Kittens under 6 "
+        "months are the cats most likely to stay over 30 days (31%), while puppies are among the dogs least likely "
+        "to (13%). Logistic regression only came close to the tree models once it was given a separate age curve "
+        "for dogs and cats.\n"
+        "10. **The shelter changed, and the model had to account for it.** Long stays rose from about 19% of animals in "
+        "2013-22 to 31% in 2023. Models trained on the past under-predicted, so the final model uses intake year and is "
+        "recalibrated on the most recent full year.\n"
+        "11. **The animals it misses look adoptable on day one.** Among long stays the model missed, dogs aged 6 "
+        "months to 2 years make up twice the share they do among long stays it caught (17% vs 8%), and animals "
+        "with an owner or tag name three times the share (39% vs 13%)."
     )
 
     st.subheader("Limitations and alternative explanations")
@@ -663,8 +737,13 @@ with tab_findings:
         "one where the slow animals are transferred or euthanised instead. Always read the wait alongside the outcome mix.\n"
         "- **Transfers hide outcomes.** 29% of stays end in a transfer, mostly to Austin Pets Alive!, and what "
         "happened next is not in this data.\n"
-        "- **Confounding.** *Arrived with a name* roughly doubles the wait, but named animals are mostly owner "
-        "surrenders, which are a different population from strays. None of the gaps here are causal estimates.\n"
+        "- **Confounding.** Animals with an owner or tag name wait longer once adopted, but many are owner surrenders, "
+        "a different population from strays. None of the gaps here are causal estimates, and neither are the model's "
+        "predictions: it ranks risk, it does not explain it.\n"
+        "- **The model assumes the near future looks like the recent past.** It was calibrated on 2023. If intake "
+        "patterns or capacity change, its chances will drift and it should be recalibrated each year.\n"
+        "- **A 30-day stay includes very different animals**: a litter growing up in foster and an adult dog nobody "
+        "picks. The model treats both as the same outcome.\n"
         "- **Foster care counts as 'in care'.** An animal in a foster home for two months counts as a 60-day stay even "
         "though it never sat in a kennel.\n"
         "- **Ages are staff estimates**, usually rounded to whole years for adults; breeds are visual guesses.\n"
@@ -672,11 +751,13 @@ with tab_findings:
         "described in Data & decisions."
     )
 
-    st.subheader("Next steps (final project)")
+    st.subheader("Next steps")
     st.markdown(
-        "- Fit a **survival model** (Cox proportional hazards or an accelerated-failure-time model) that handles the "
-        "censoring properly and estimates each factor's effect *holding the others fixed*, which the comparisons here cannot do.\n"
-        "- Turn it into a **long-stay risk flag** at intake so staff can start marketing and foster outreach on day one.\n"
-        "- Add shelter **capacity** (animals in care each day, derivable from these same two files) as a predictor.\n"
-        "- Compare Austin with other cities that publish the same two tables (Dallas, Bloomington, Sonoma County)."
+        "- Predict the **full length of stay** with a survival model instead of a yes/no 30-day cut-off, so staff "
+        "see an expected wait and not just a flag.\n"
+        "- Separate **foster time from kennel time** if the shelter can share it, so the model targets animals "
+        "waiting in kennels.\n"
+        "- Test whether **flagged animals that got early help** actually left sooner. That needs data on which "
+        "animals were featured or fostered, which this dataset does not have.\n"
+        "- Check whether the same approach works for other cities that publish the same two tables."
     )

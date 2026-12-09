@@ -1,0 +1,7 @@
+variant,valid_auc,chosen
+All training years (2013-2022),0.7046393324453735,False
+Recent years only (2018-2022),0.7093819620873392,False
+Recency-weighted (each older year x0.8),0.7098441549434369,False
+Add animals in care at intake,0.7027934067857748,False
+Add intake year,0.7230780385541775,True
+Add intake year + recency weights,0.7202418274005439,False

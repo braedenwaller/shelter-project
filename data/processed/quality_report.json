@@ -127,6 +127,11 @@
     "Stolen": 1.0,
     "Transfer": 0.0
   },
+  "name_type_share": {
+    "Owner or tag name": 0.484,
+    "Shelter-given name": 0.26,
+    "No name": 0.256
+  },
   "condition_groups": {
     "Normal": "Normal",
     "Injured": "Injured",

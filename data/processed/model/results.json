@@ -1,0 +1,77 @@
+{
+  "as_of": "2025-05-05",
+  "long_stay_days": 30,
+  "flag_share": 0.2,
+  "sizes": {
+    "train": {
+      "n": 138448,
+      "long_stay_rate": 0.1914798335837282
+    },
+    "valid": {
+      "n": 10682,
+      "long_stay_rate": 0.3144542220557948
+    },
+    "test": {
+      "n": 13886,
+      "long_stay_rate": 0.29259686014691055
+    }
+  },
+  "test_period": [
+    "2024-01-01",
+    "2025-04-04"
+  ],
+  "leakage": {
+    "gradient_boosting_without": 0.7046393324453735,
+    "gradient_boosting_with_shelter_name": 0.7746923453846187,
+    "logistic_without": 0.681143620992589,
+    "logistic_with_shelter_name": 0.7579871368992148,
+    "long_stay_rate_by_name_type": {
+      "No name": 0.07828900071890726,
+      "Owner or tag name": 0.15804423572186033,
+      "Shelter-given name": 0.42694461437108844
+    },
+    "share_by_name_type_same_day": {
+      "Owner or tag name": 0.48982154408127543,
+      "No name": 0.4865111677637837,
+      "Shelter-given name": 0.023667288154940833
+    },
+    "share_by_name_type_all": {
+      "Owner or tag name": 0.4846430581728298,
+      "Shelter-given name": 0.26004013607107024,
+      "No name": 0.25531680575609994
+    }
+  },
+  "censoring": {
+    "known_long_open_stays": 1086,
+    "test_long_rate_keeping_open": 0.2838479809976247,
+    "test_long_rate_dropping_open": 0.25824891461649785
+  },
+  "final_family": "Gradient boosting",
+  "final_params": {
+    "learning_rate": 0.1,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 100,
+    "l2_regularization": 1.0
+  },
+  "drift_variant": "Add intake year",
+  "final_features": [
+    "species",
+    "intake_type",
+    "intake_condition_raw",
+    "sex",
+    "fixed_at_intake",
+    "primary_breed",
+    "primary_color",
+    "month",
+    "log_age",
+    "is_mix",
+    "black",
+    "owner_name",
+    "repeat_visit",
+    "intake_year"
+  ],
+  "calibration_method": "platt",
+  "threshold": 0.47009879597910764,
+  "train_rows": 138448,
+  "sklearn_version": "1.9.0"
+}

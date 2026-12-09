@@ -179,6 +179,9 @@ def main() -> None:
     stays["sex"], stays["fixed_at_intake"] = split_sex(stays["Sex upon Intake"])
     _, stays["fixed_at_outcome"] = split_sex(stays["sex_upon_outcome"])
     stays["arrived_with_name"] = stays["Name"].notna()
+    stays["name_type"] = np.select(
+        [stays["Name"].isna(), stays["Name"].str.startswith("*", na=False)],
+        ["No name", "Shelter-given name"], "Owner or tag name")
     stays["primary_breed"] = primary_breed(stays["Breed"])
     stays["is_mix"] = stays["Breed"].str.contains("Mix|/", regex=True)
     stays["primary_color"] = stays["Color"].str.split("/").str[0].str.strip()
@@ -195,7 +198,7 @@ def main() -> None:
         "animal_id", "stay_number", "species", "intake_dt", "outcome_dt", "has_outcome",
         "los_days", "los_lower_bound_days", "intake_type", "intake_condition_raw", "condition_group",
         "age_text", "age_days", "age_years", "age_group", "sex", "fixed_at_intake", "fixed_at_outcome",
-        "arrived_with_name", "breed_raw", "primary_breed", "is_mix", "color_raw", "primary_color",
+        "arrived_with_name", "name_type", "breed_raw", "primary_breed", "is_mix", "color_raw", "primary_color",
         "intake_year", "intake_month", "season", "outcome_type_raw", "outcome_subtype", "outcome_group", "adopted",
     ]
     stays = stays[keep_cols].sort_values(["intake_dt", "animal_id"]).reset_index(drop=True)
@@ -221,6 +224,7 @@ def main() -> None:
     report["missing_subtype_share_by_outcome"] = (
         stays[stays["has_outcome"]].groupby("outcome_type_raw")["outcome_subtype"]
         .apply(lambda s: round(s.isna().mean(), 3)).to_dict())
+    report["name_type_share"] = stays["name_type"].value_counts(normalize=True).round(3).to_dict()
     report["condition_groups"] = CONDITION_GROUPS
     report["outcome_groups"] = OUTCOME_GROUPS
 
