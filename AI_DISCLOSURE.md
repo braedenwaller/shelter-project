@@ -1,13 +1,13 @@
-# AI Use Disclosure
+AI Use Disclosure
 
-**Tool:** Claude (Anthropic), Opus 5.5 and Sonnet 5.5.
+Tool: Claude Opus and Sonnet
 
-**Where used:** Claude wrote most of the code (data cleaning, modeling pipeline, notebooks, Streamlit app), proposed most of the cleaning and modeling choices, wrote the README, and built the slides and presentation notes. I also used it to explain methods such as AUC, precision and recall, and calibration.
+Where used: Claude wrote parts of code for the app and assisted me in conceptual understanding of key topics. It also ran a final check on the streamlit to make sure it runs properly. 
 
-**Example prompts:** "Help me understand what AUC and the cat versus dog rule means." "What types of dogs does it miss, and why?" "Make the README concise."
+**Example prompts:** "Help me compare AUC with regular accuracy." "Make the chart use blue for dogs and orange for cats"
 
-**How I checked it:** Compared numbers in the app, slides and README against the results files, ran the app from a fresh copy of the repository, and checked that charts were clear and not misleading.
+**How I checked it:** Compared numbers against the results files, ran the app from a fresh copy of the repository, and checked that charts were clear and not misleading.
 
-**What I changed or rejected:** Asked for code without comments and a plain README, and had label and number errors fixed. Parts of the written report came from a draft Claude wrote.
+**What I changed or rejected:** On many occasions claude hallucinated numbers in the charts that I would have to manually fix.
 
-**My contribution:** I chose the topic, found the data, decided the question, reviewed the results, gave the presentation, recorded the demo, and assembled the report.
+**My contribution:** I chose the topic, found the data, decided the question, built the models, gave the presentation, recorded the demo, and did the report.
